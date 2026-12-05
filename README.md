@@ -14,3 +14,5 @@ Open the **Actions** tab and run **Build unlocktool APK**. The workflow checks o
 The password gate is a basic local barrier, not strong security. A fixed password embedded in an APK can be extracted or bypassed by reverse engineering.
 
 Upstream source: https://github.com/Matvel007/MiUnlockApp
+
+Build workflow configured in GitHub Actions.
