@@ -1,0 +1,72 @@
+name: Build unlocktool APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'patches/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout unlocktool build configuration
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream application source
+        uses: actions/checkout@v4
+        with:
+          repository: Matvel007/MiUnlockApp
+          ref: main
+          path: upstream
+
+      - name: Apply unlocktool branding and login gate
+        shell: bash
+        run: |
+          install -D patches/MainActivity.kt upstream/app/src/main/java/com/miunlock/app/MainActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("upstream/app/build.gradle.kts")
+          data = gradle.read_text()
+          data, count = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.unlocktool.app"', data, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate applicationId in app/build.gradle.kts")
+          gradle.write_text(data)
+          strings = Path("upstream/app/src/main/res/values/strings.xml")
+          data = strings.read_text()
+          data, count = re.subn(r'(<string\s+name="app_name">).*?(</string>)', r'\1unlocktool\2', data, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate app_name in strings.xml")
+          strings.write_text(data)
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build installable debug APK
+        working-directory: upstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/unlocktool.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: unlocktool-apk
+          path: dist/unlocktool.apk
+          if-no-files-found: error
+          retention-days: 30
